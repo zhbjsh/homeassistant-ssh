@@ -500,6 +500,54 @@ Execute a command on the selected devices.
 
 #### Run action (`ssh.run_action`)
 
+##### Response Structure
+
+When using `response_variable` in automations, the service returns:
+
+```yaml
+results:
+  - device_id: "abc123..."
+    device_name: "My Server"
+    success: true
+    command: "uptime"
+    stdout: "up 5 days, 3:21"
+    stderr: ""
+    code: 0
+```
+
+Access the response data:
+
+```yaml
+# Get command output
+{{ response_var.results[0].stdout }}
+
+# Check exit code
+{{ response_var.results[0].code }}
+
+# Check success
+{{ response_var.results[0].success }}
+```
+
+**Example automation:**
+
+```yaml
+action:
+  - service: ssh.execute_command
+    target:
+      device_id: abc123...
+    data:
+      command: "df -h / | tail -1 | awk '{print $5}' | sed 's/%//'"
+    response_variable: disk_check
+  - if:
+      - condition: template
+        value_template: "{{ disk_check.results[0].code == 0 and disk_check.results[0].stdout | int > 80 }}"
+    then:
+      - service: notify.mobile_app
+        data:
+          message: "Disk usage is {{ disk_check.results[0].stdout }}%"
+```
+
+
 Run an action on the selected devices.
 
 ##### Data
@@ -534,3 +582,60 @@ Turn the selected devices off.
 #### Restart (`ssh.restart`)
 
 Restart the selected devices.
+
+## Debugging
+
+### Enable Debug Logging
+
+Add to `configuration.yaml`:
+
+```yaml
+logger:
+  default: info
+  logs:
+    custom_components.ssh: debug
+```
+
+Restart Home Assistant and check **Settings > System > Logs** to see:
+- Command execution
+- stdout/stderr output
+- Exit codes
+- Connection errors
+
+### Debug Response Variables
+
+Use `system_log.write` in automations to inspect responses:
+
+```yaml
+action:
+  - service: ssh.execute_command
+    target:
+      device_id: abc123...
+    data:
+      command: "whoami"
+    response_variable: test
+  - service: system_log.write
+    data:
+      level: warning
+      message: "Response: {{ test }}"
+```
+
+Check **Settings > System > Logs** for the output.
+
+### Common Issues
+
+**Commands fail silently**
+- Check debug logs for non-zero exit codes
+- Sensors only update when commands exit with code 0
+- Use `ssh.execute_command` in Developer Tools to test
+
+**Commands work locally but not via SSH**
+- Non-interactive SSH sessions behave differently
+- Avoid commands requiring user input
+- Use absolute paths for binaries
+- For sudo: Configure NOPASSWD in sudoers
+
+**Timeout errors**
+- Increase timeout in device configuration
+- Try "Invoke shell" option (experimental)
+- Ensure commands complete within timeout period
