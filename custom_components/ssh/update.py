@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from awesomeversion import AwesomeVersion
 from ssh_terminal_manager import VersionSensor
 
 from homeassistant.components.update import (
@@ -19,6 +20,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .base_entity import BaseSensorEntity
 from .entry_data import EntryData
 from .helpers import get_child_add_handler, get_child_remove_handler
+
+RELEASE_URL_SUFFIX = "_release_url"
 
 
 async def async_setup_entry(
@@ -83,8 +86,18 @@ class Entity(BaseSensorEntity, UpdateEntity):
     def latest_version(self) -> str | None:
         return self._latest_sensor.value if self._latest_sensor else None
 
+    @property
+    def release_url(self) -> str | None:
+        url_sensor = self._manager.sensors_by_key.get(f"{self.key}{RELEASE_URL_SUFFIX}")
+        if url_sensor and url_sensor.value:
+            return str(url_sensor.value)
+        return None
+
     def version_is_newer(self, latest_version: str, installed_version: str) -> bool:
-        return latest_version != installed_version
+        try:
+            return AwesomeVersion(latest_version) > AwesomeVersion(installed_version)
+        except Exception:  # noqa: BLE001
+            return latest_version != installed_version
 
     async def async_install(
         self, version: str | None, backup: bool, **kwargs: Any
