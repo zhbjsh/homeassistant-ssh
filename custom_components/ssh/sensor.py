@@ -23,6 +23,8 @@ from .const import CONF_SUGGESTED_DISPLAY_PRECISION, CONF_SUGGESTED_UNIT_OF_MEAS
 from .entry_data import EntryData
 from .helpers import get_child_add_handler, get_child_remove_handler
 
+HIDDEN_SUFFIXES = ("_release_url", "_entity_picture")
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -58,6 +60,7 @@ async def async_get_entities(
             or (isinstance(sensor, VersionSensor) and sensor.latest)
             or sensor.controllable
             or sensor.key in latest_keys
+            or sensor.key.endswith(HIDDEN_SUFFIXES)
         ):
             continue
         if ignored_keys and sensor.key in ignored_keys:
